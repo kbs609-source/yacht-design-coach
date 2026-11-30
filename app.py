@@ -59,6 +59,20 @@ def single(artifact, hulls):
     print(f'예상 잔여 저항 지표: {value:.3f} (원자료 척도)')
 
 
+def speed_comparison(artifact, hulls):
+    hull = choose_hull(hulls)
+    numbers = np.round(np.arange(.125, .4501, .025), 3)
+    frame = pd.DataFrame([dict(hull, froude=float(fn)) for fn in numbers])
+    values = predict(artifact['model'], frame)
+    limit = ask_number('비교할 저항 지표의 상한', 0, 1000)
+    print('Fn | 예상 잔여 저항 지표 | 입력 상한 이내')
+    for fn, value in zip(numbers, values):
+        print(f'{fn:.3f} | {value:.3f} | {"예" if value <= limit else "아니오"}')
+    eligible = numbers[values <= limit]
+    if len(eligible):
+        print(f'검토한 속도 중 상한을 만족하는 가장 큰 Fn: {eligible.max():.3f}')
+    else:
+        print('검토한 속도 중 상한을 만족하는 값이 없습니다.')
 
 
 
@@ -73,12 +87,14 @@ def main():
     print('Fn은 무차원 속도입니다. 출력은 UCI 원자료의 잔여 저항 지표 척도입니다.')
     try:
         while True:
-            print('\n1. 저항 예측  0. 종료')
+            print('\n1. 저항 예측  2. 속도별 비교  0. 종료')
             choice = input('메뉴: ').strip()
             if choice == '0':
                 return
             if choice == '1':
                 single(artifact, hulls)
+            elif choice == '2':
+                speed_comparison(artifact, hulls)
             else:
                 print('메뉴 번호를 입력하세요.')
     except (EOFError, KeyboardInterrupt):
