@@ -1,4 +1,4 @@
 .venv/
 __pycache__/
 .DS_Store
-my_orders*.csv
+my_designs*.csv
