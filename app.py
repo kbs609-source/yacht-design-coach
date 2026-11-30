@@ -75,6 +75,36 @@ def speed_comparison(artifact, hulls):
         print('검토한 속도 중 상한을 만족하는 값이 없습니다.')
 
 
+def compare_designs(artifact):
+    raw = input('설계안 CSV 경로 (Enter = 예시 세 안): ').strip().strip('\"\'')
+    path = Path(raw).expanduser() if raw else ROOT / 'data/example_designs.csv'
+    try:
+        data = pd.read_csv(path, dtype=str, keep_default_na=False)
+        if not all(c in data.columns for c in ['design_id', *GEOMETRY]):
+            raise ValueError('design_id와 다섯 선체 계수 열이 필요합니다.')
+        valid, names = [], []
+        for position, row in data.iterrows():
+            try:
+                values = {c: float(row[c]) for c in GEOMETRY}
+                if not row.design_id.strip() or not all(np.isfinite(v) and artifact['evaluation']['ranges'][c][0] <= v <= artifact['evaluation']['ranges'][c][1] for c, v in values.items()):
+                    raise ValueError('설계 계수 범위 또는 이름 확인 필요')
+                valid.append(values); names.append(row.design_id)
+            except ValueError as error:
+                print(f'{position+2}행 제외 — {error}')
+    except (OSError, UnicodeError, ValueError, pd.errors.ParserError) as error:
+        print(f'목록을 읽을 수 없습니다. {error}')
+        return
+    if not valid:
+        print('유효한 설계안이 없습니다.')
+        return
+    fn = ask_number('모든 설계에 적용할 같은 Fn', .125, .45)
+    frame = pd.DataFrame(valid).assign(froude=fn)
+    results = list(zip(names, predict(artifact['model'], frame)))
+    results.sort(key=lambda row: row[1])
+    print('설계안 | 예상 잔여 저항 지표 (낮은 순서)')
+    for name, value in results:
+        print(f'{name} | {value:.3f}')
+    print('실험에서 확인된 선체와 다른 조합은 추가 검증이 필요합니다.')
 
 
 def main():
@@ -87,7 +117,7 @@ def main():
     print('Fn은 무차원 속도입니다. 출력은 UCI 원자료의 잔여 저항 지표 척도입니다.')
     try:
         while True:
-            print('\n1. 저항 예측  2. 속도별 비교  0. 종료')
+            print('\n1. 저항 예측  2. 속도별 비교  3. 설계안 비교  0. 종료')
             choice = input('메뉴: ').strip()
             if choice == '0':
                 return
@@ -95,6 +125,8 @@ def main():
                 single(artifact, hulls)
             elif choice == '2':
                 speed_comparison(artifact, hulls)
+            elif choice == '3':
+                compare_designs(artifact)
             else:
                 print('메뉴 번호를 입력하세요.')
     except (EOFError, KeyboardInterrupt):
